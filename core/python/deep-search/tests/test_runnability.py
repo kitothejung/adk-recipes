@@ -31,3 +31,24 @@ def test_agent_runnability() -> None:
 
     assert app.agent.root_agent is not None
     assert app.agent.app is not None
+    assert app.agent.model.retry_options.attempts == 4
+    assert app.agent.model.retry_options.initial_delay == 2
+    assert app.agent.model.retry_options.max_delay == 30
+    assert app.agent.root_agent.before_model_callback is app.agent.pace_model_calls
+
+
+def test_model_call_pacer_spaces_calls() -> None:
+    """The process-local pacer enforces the configured minimum interval."""
+    import asyncio
+    import time
+
+    from app.rate_limit import ModelCallPacer
+
+    async def run() -> float:
+        pacer = ModelCallPacer(0.02)
+        await pacer.wait()
+        first_call = time.monotonic()
+        await pacer.wait()
+        return time.monotonic() - first_call
+
+    assert asyncio.run(run()) >= 0.015

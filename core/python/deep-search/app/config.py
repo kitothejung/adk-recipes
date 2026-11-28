@@ -54,7 +54,14 @@ class ResearchConfiguration:
 
     critic_model: str = os.getenv("MODEL_NAME")  # type: ignore[assignment]
     worker_model: str = os.getenv("MODEL_NAME")  # type: ignore[assignment]
-    max_search_iterations: int = 5
+    # Keep free-tier usage manageable; increase only after checking project quotas.
+    max_search_iterations: int = int(os.getenv("MAX_SEARCH_ITERATIONS", "2"))
+    retry_attempts: int = int(os.getenv("MODEL_RETRY_ATTEMPTS", "4"))
+    retry_initial_delay: float = float(os.getenv("MODEL_RETRY_INITIAL_DELAY", "2"))
+    retry_max_delay: float = float(os.getenv("MODEL_RETRY_MAX_DELAY", "30"))
+    model_min_interval_seconds: float = float(
+        os.getenv("MODEL_MIN_INTERVAL_SECONDS", "6")
+    )
 
 
 config = ResearchConfiguration()

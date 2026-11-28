@@ -26,10 +26,36 @@ from google.adk.events import Event, EventActions
 from google.adk.planners import BuiltInPlanner
 from google.adk.tools import google_search
 from google.adk.tools.agent_tool import AgentTool
+from google.adk.models.google_llm import Gemini
 from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
 from .config import config
+from .rate_limit import pace_model_calls
+
+
+# Retry transient quota and service errors (including HTTP 429) with
+# exponential backoff. This does not pace normal requests or raise quota limits.
+model = Gemini(
+    model=config.worker_model,
+    retry_options=genai_types.HttpRetryOptions(
+        attempts=config.retry_attempts,
+        initial_delay=config.retry_initial_delay,
+        max_delay=config.retry_max_delay,
+        exp_base=2,
+        jitter=1,
+    ),
+)
+critic_model = Gemini(
+    model=config.critic_model,
+    retry_options=genai_types.HttpRetryOptions(
+        attempts=config.retry_attempts,
+        initial_delay=config.retry_initial_delay,
+        max_delay=config.retry_max_delay,
+        exp_base=2,
+        jitter=1,
+    ),
+)
 
 
 # --- Structured Output Models ---
@@ -194,8 +220,9 @@ class EscalationChecker(BaseAgent):
 
 # --- AGENT DEFINITIONS ---
 plan_generator = LlmAgent(
-    model=config.worker_model,
+    model=model,
     name="plan_generator",
+    before_model_callback=pace_model_calls,
     description="Generates or refine the existing 5 line action-oriented research plan, using minimal search only for topic clarification.",
     instruction=f"""
     You are a research strategist. Your job is to create a high-level RESEARCH PLAN, not a summary. If there is already a RESEARCH PLAN in the session state,
@@ -234,8 +261,9 @@ plan_generator = LlmAgent(
 
 
 section_planner = LlmAgent(
-    model=config.worker_model,
+    model=model,
     name="section_planner",
+    before_model_callback=pace_model_calls,
     description="Breaks down the research plan into a structured markdown outline of report sections.",
     instruction="""
     You are an expert report architect. Using the research topic and the plan from the 'research_plan' state key, design a logical structure for the final report.
@@ -253,8 +281,9 @@ section_planner = LlmAgent(
 
 
 section_researcher = LlmAgent(
-    model=config.worker_model,
+    model=model,
     name="section_researcher",
+    before_model_callback=pace_model_calls,
     description="Performs the crucial first pass of web research.",
     planner=BuiltInPlanner(
         thinking_config=genai_types.ThinkingConfig(include_thoughts=True)
@@ -303,8 +332,9 @@ section_researcher = LlmAgent(
 )
 
 research_evaluator = LlmAgent(
-    model=config.critic_model,
+    model=critic_model,
     name="research_evaluator",
+    before_model_callback=pace_model_calls,
     description="Critically evaluates research and generates follow-up queries.",
     instruction=f"""
     You are a meticulous quality assurance analyst evaluating the research findings in 'section_research_findings'.
@@ -330,8 +360,9 @@ research_evaluator = LlmAgent(
 )
 
 enhanced_search_executor = LlmAgent(
-    model=config.worker_model,
+    model=model,
     name="enhanced_search_executor",
+    before_model_callback=pace_model_calls,
     description="Executes follow-up searches and integrates new findings.",
     planner=BuiltInPlanner(
         thinking_config=genai_types.ThinkingConfig(include_thoughts=True)
@@ -351,8 +382,9 @@ enhanced_search_executor = LlmAgent(
 )
 
 report_composer = LlmAgent(
-    model=config.critic_model,
+    model=critic_model,
     name="report_composer_with_citations",
+    before_model_callback=pace_model_calls,
     include_contents="none",
     description="Transforms research data and a markdown outline into a final, cited report.",
     instruction="""
@@ -402,8 +434,9 @@ research_pipeline = SequentialAgent(
 
 interactive_planner_agent = LlmAgent(
     name="interactive_planner_agent",
-    model=config.worker_model,
+    model=model,
     description="The primary research assistant. It collaborates with the user to create a research plan, and then executes it upon approval.",
+    before_model_callback=pace_model_calls,
     instruction=f"""
     You are a research planning assistant. Your primary function is to convert ANY user request into a research plan.
 
