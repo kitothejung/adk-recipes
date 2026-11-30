@@ -18,50 +18,33 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load environment variables from .env file in the app directory
+# app 폴더에 있는 .env 파일에서 환경 변수를 읽습니다.
 env_path = Path(__file__).parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
-# Authentication Configuration:
-# By default, uses AI Studio with GOOGLE_API_KEY from .env file.
-# To use Vertex AI instead, set GOOGLE_GENAI_USE_VERTEXAI=TRUE in your .env
-# and ensure you have Google Cloud credentials configured.
+# 이 레시피는 Google Cloud의 Vertex AI만 사용합니다.
+# GOOGLE_API_KEY가 환경에 남아 있어도 AI Studio로 전환하지 않습니다.
+import google.auth
 
-if os.getenv("GOOGLE_API_KEY"):
-    # AI Studio mode (default): set explicitly so a stale env value cannot
-    # silently override the detected auth mode.
-    os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "False"
-else:
-    # Vertex AI mode: Fall back to Google Cloud credentials
-    import google.auth
-
-    _, project_id = google.auth.default()
-    os.environ.setdefault("GOOGLE_CLOUD_PROJECT", project_id or "")
-    os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
-    # Vertex AI mode: always set explicitly (computed, not user-configurable).
-    os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "True"
+_, project_id = google.auth.default()
+os.environ.setdefault("GOOGLE_CLOUD_PROJECT", project_id or "")
+os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
+os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "True"
 
 
 @dataclass
 class ResearchConfiguration:
-    """Configuration for research-related models and parameters.
+    """조사 에이전트가 사용할 모델과 실행 횟수를 보관하는 설정 클래스입니다.
 
     Attributes:
-        critic_model (str): Model for evaluation tasks.
-        worker_model (str): Model for working/generation tasks.
-        max_search_iterations (int): Maximum search iterations allowed.
+        critic_model: 조사 결과를 평가하고 보고서를 작성하는 데 사용할 모델 이름입니다.
+        worker_model: 검색 계획을 만들고 자료를 조사하는 데 사용할 모델 이름입니다.
+        max_search_iterations: 조사 결과가 부족할 때 추가 검색을 반복할 최대 횟수입니다.
     """
 
     critic_model: str = os.getenv("MODEL_NAME")  # type: ignore[assignment]
     worker_model: str = os.getenv("MODEL_NAME")  # type: ignore[assignment]
-    # Keep free-tier usage manageable; increase only after checking project quotas.
+    # 무료 사용량이나 프로젝트 할당량을 넘지 않도록 기본 반복 횟수를 낮게 둡니다.
+    # 값을 높이기 전에는 Google Cloud 프로젝트의 사용량 한도를 확인하세요.
     max_search_iterations: int = int(os.getenv("MAX_SEARCH_ITERATIONS", "2"))
-    retry_attempts: int = int(os.getenv("MODEL_RETRY_ATTEMPTS", "4"))
-    retry_initial_delay: float = float(os.getenv("MODEL_RETRY_INITIAL_DELAY", "2"))
-    retry_max_delay: float = float(os.getenv("MODEL_RETRY_MAX_DELAY", "30"))
-    model_min_interval_seconds: float = float(
-        os.getenv("MODEL_MIN_INTERVAL_SECONDS", "6")
-    )
-
-
 config = ResearchConfiguration()

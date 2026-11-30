@@ -12,30 +12,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Deep Search Agent: strategize, research, and synthesize comprehensive reports."""
+"""조사 계획을 세우고, 자료를 찾아 종합 보고서를 만드는 Deep Search 에이전트입니다."""
 
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load variables from .env if present. In production the environment is
-# already populated by the platform (Cloud Run, GKE, etc.), so a missing
-# .env is expected and not an error.
+# .env 파일이 있으면 설정값을 읽습니다. Cloud Run이나 GKE 같은 운영 환경에서는
+# 플랫폼이 이미 설정값을 제공하므로 .env 파일이 없어도 정상입니다.
 load_dotenv(Path(__file__).parent / ".env")
 
-# AI Studio mode (GOOGLE_API_KEY set) runs without Cloud credentials, so the
-# project id lookup only applies to Vertex AI. Matches app/config.py.
-if not os.getenv("GOOGLE_API_KEY"):
-    import google.auth
+# 이 레시피는 Vertex AI만 사용합니다. gcloud ADC 인증에서 프로젝트 ID를
+# 가져오며, GOOGLE_CLOUD_PROJECT를 지정한 경우에는 그 값을 유지합니다.
+import google.auth
 
-    _, project_id = google.auth.default()
-    os.environ.setdefault("GOOGLE_CLOUD_PROJECT", project_id or "")
-    os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
-    # This entry-point is Vertex AI only; set explicitly so a stale env value
-    # cannot silently override the detected auth mode.
-    os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "True"
+_, project_id = google.auth.default()
+os.environ.setdefault("GOOGLE_CLOUD_PROJECT", project_id or "")
+os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
+os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "True"
 
-# Env bootstrap above must run before importing the agent (which reads env
-# vars at import time), so this import is intentionally not at the top.
+# 에이전트는 불러오는 순간 환경 변수를 읽습니다. 따라서 위에서 환경 설정을
+# 먼저 마친 다음 에이전트를 불러와야 합니다.
 from app.agent import root_agent  # noqa: E402

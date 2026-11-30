@@ -10,7 +10,7 @@ import { cn } from "@/utils";
 import { Badge } from "@/components/ui/badge";
 import { ActivityTimeline } from "@/components/ActivityTimeline";
 
-// Markdown component props type from former ReportView
+// 이전 ReportView 컴포넌트에서 가져온 마크다운 속성 형식입니다.
 type MdComponentProps = {
   className?: string;
   children?: ReactNode;
@@ -22,7 +22,7 @@ interface ProcessedEvent {
   data: any;
 }
 
-// Markdown components (from former ReportView.tsx)
+// 이전 ReportView.tsx에서 가져온 마크다운 표시 컴포넌트입니다.
 const mdComponents = {
   h1: ({ className, children, ...props }: MdComponentProps) => (
     <h1 className={cn("text-2xl font-bold mt-4 mb-2", className)} {...props}>
@@ -136,13 +136,13 @@ const mdComponents = {
   ),
 };
 
-// Props for HumanMessageBubble
+// 사용자 메시지 말풍선에 전달하는 값입니다.
 interface HumanMessageBubbleProps {
   message: { content: string; id: string };
   mdComponents: typeof mdComponents;
 }
 
-// HumanMessageBubble Component
+// 사용자 메시지 말풍선 컴포넌트입니다.
 const HumanMessageBubble: React.FC<HumanMessageBubbleProps> = ({
   message,
   mdComponents,
@@ -156,7 +156,7 @@ const HumanMessageBubble: React.FC<HumanMessageBubbleProps> = ({
   );
 };
 
-// Props for AiMessageBubble
+// AI 메시지 말풍선에 전달하는 값입니다.
 interface AiMessageBubbleProps {
   message: { content: string; id: string };
   mdComponents: typeof mdComponents;
@@ -169,7 +169,7 @@ interface AiMessageBubbleProps {
   isLoading: boolean;
 }
 
-// AiMessageBubble Component
+// AI 메시지 말풍선 컴포넌트입니다.
 const AiMessageBubble: React.FC<AiMessageBubbleProps> = ({
   message,
   mdComponents,
@@ -181,19 +181,19 @@ const AiMessageBubble: React.FC<AiMessageBubbleProps> = ({
   websiteCount,
   isLoading,
 }) => {
-  // Show ActivityTimeline if we have processedEvents (this will be the first AI message)
+  // 처리된 이벤트가 있으면 조사 진행 타임라인을 표시합니다.
   const shouldShowTimeline = processedEvents.length > 0;
   
-  // Condition for DIRECT DISPLAY (interactive_planner_agent OR final report)
+  // 계획 안내나 최종 보고서는 메시지 본문을 바로 표시합니다.
   const shouldDisplayDirectly = 
     agent === "interactive_planner_agent" || 
     (agent === "report_composer_with_citations" && finalReportWithCitations);
   
   if (shouldDisplayDirectly) {
-    // Direct display - show content with copy button, and timeline if available
+    // 본문과 복사 버튼을 표시하고, 있으면 타임라인도 함께 보여줍니다.
     return (
       <div className="relative break-words flex flex-col w-full">
-        {/* Show timeline for interactive_planner_agent if available */}
+        {/* 계획 담당 에이전트의 이벤트가 있으면 타임라인을 표시합니다. */}
         {shouldShowTimeline && agent === "interactive_planner_agent" && (
           <div className="w-full mb-2">
             <ActivityTimeline 
@@ -223,7 +223,7 @@ const AiMessageBubble: React.FC<AiMessageBubbleProps> = ({
       </div>
     );
   } else if (shouldShowTimeline) {
-    // First AI message with timeline only (no direct content display)
+    // 조사 단계 메시지는 우선 타임라인으로 표시합니다.
     return (
       <div className="relative break-words flex flex-col w-full">
         <div className="w-full">
@@ -233,7 +233,7 @@ const AiMessageBubble: React.FC<AiMessageBubbleProps> = ({
             websiteCount={websiteCount}
           />
         </div>
-        {/* Only show accumulated content if it's not empty and not from research agents */}
+        {/* 본문이 있고 조사 담당 에이전트의 메시지가 아닐 때만 누적된 내용을 표시합니다. */}
         {message.content && message.content.trim() && agent !== "interactive_planner_agent" && (
           <div className="flex items-start gap-3 mt-2">
             <div className="flex-1">
@@ -256,7 +256,7 @@ const AiMessageBubble: React.FC<AiMessageBubbleProps> = ({
       </div>
     );
   } else {
-    // Fallback for other messages - just show content
+    // 그 밖의 메시지는 본문만 표시합니다.
     return (
       <div className="relative break-words flex flex-col w-full">
         <div className="flex items-start gap-3">
@@ -317,13 +317,13 @@ export function ChatMessagesView({
     window.location.reload();
   };
 
-  // Find the ID of the last AI message
+  // 가장 마지막 AI 메시지의 ID를 찾습니다.
   const lastAiMessage = messages.slice().reverse().find(m => m.type === "ai");
   const lastAiMessageId = lastAiMessage?.id;
 
   return (
     <div className="flex flex-col h-full w-full">
-      {/* Header with New Chat button */}
+      {/* 새 대화 버튼이 있는 머리글입니다. */}
       <div className="border-b border-neutral-700 p-4 bg-neutral-800">
         <div className="max-w-4xl mx-auto flex justify-between items-center">
           <h1 className="text-lg font-semibold text-neutral-100">Chat</h1>
@@ -339,10 +339,10 @@ export function ChatMessagesView({
       <div className="flex-1 flex flex-col w-full">
         <ScrollArea ref={scrollAreaRef} className="flex-1 w-full">
           <div className="p-4 md:p-6 space-y-2 max-w-4xl mx-auto">
-            {messages.map((message) => { // Removed index as it's not directly used for this logic
+            {messages.map((message) => { // 여기서는 목록의 순번을 사용하지 않습니다.
               const eventsForMessage = message.type === "ai" ? (messageEvents.get(message.id) || []) : [];
               
-              // Determine if the current AI message is the last one
+              // 현재 메시지가 마지막 AI 메시지인지 확인합니다.
               const isCurrentMessageTheLastAiMessage = message.type === "ai" && message.id === lastAiMessageId;
 
               return (
@@ -364,17 +364,17 @@ export function ChatMessagesView({
                       agent={message.agent}
                       finalReportWithCitations={message.finalReportWithCitations}
                       processedEvents={eventsForMessage}
-                      // MODIFIED: Pass websiteCount only if it's the last AI message
+                      // 마지막 AI 메시지에만 웹사이트 수를 전달합니다.
                       websiteCount={isCurrentMessageTheLastAiMessage ? websiteCount : 0}
-                      // MODIFIED: Pass isLoading only if it's the last AI message and global isLoading is true
+                      // 마지막 AI 메시지이며 전체 화면이 로딩 중일 때만 로딩 상태를 전달합니다.
                       isLoading={isCurrentMessageTheLastAiMessage && isLoading}
                     />
                   )}
                 </div>
               );
             })}
-            {/* This global "Thinking..." indicator appears below all messages if isLoading is true */}
-            {/* It's independent of the per-timeline isLoading state */}
+            {/* 전체 로딩 중이면 메시지 아래에 공통 대기 표시를 보여줍니다. */}
+            {/* 이 표시는 타임라인의 로딩 상태와 별개입니다. */}
             {isLoading && !lastAiMessage && messages.some(m => m.type === 'human') && (
               <div className="flex justify-start">
                 <div className="flex items-center gap-2 text-neutral-400">
@@ -383,13 +383,16 @@ export function ChatMessagesView({
                 </div>
               </div>
             )}
-             {/* Show "Thinking..." if the last message is human and we are loading, 
+             {/* 마지막 메시지가 사용자 메시지이고 로딩 중이면 대기 표시를 보여줍니다.
+                 AI 메시지가 진행 중인 경우에도 화면 아래에 공통 대기 표시를 둡니다.
+                 말풍선 내부의 로딩 표시는 해당 AI 메시지의 상태를 처리합니다.
+             */}
                  or if there's an active AI message that is the last one and we are loading.
                  The AiMessageBubble's internal isLoading will handle its own spinner.
                  This one is for the general loading state at the bottom.
              */}
             {isLoading && messages.length > 0 && messages[messages.length -1].type === 'human' && (
-                 <div className="flex justify-start pl-10 pt-2"> {/* Adjusted padding to align similarly to AI bubble */}
+                 <div className="flex justify-start pl-10 pt-2"> {/* AI 말풍선과 비슷한 위치에 맞춘 여백입니다. */}
                     <div className="flex items-center gap-2 text-neutral-400">
                         <Loader2 className="h-4 w-4 animate-spin" />
                         <span>Thinking...</span>

@@ -40,7 +40,7 @@ export function ActivityTimeline({
     useState<boolean>(false);
 
   const formatEventData = (data: any): string => {
-    // Handle new structured data types
+    // 새 구조화 데이터 형식을 처리합니다.
     if (typeof data === "object" && data !== null && data.type) {
       switch (data.type) {
         case 'functionCall':
@@ -61,14 +61,14 @@ export function ActivityTimeline({
       }
     }
     
-    // Existing logic for backward compatibility
+    // 예전 데이터 형식도 계속 지원합니다.
     if (typeof data === "string") {
-      // Try to parse as JSON first
+      // 먼저 JSON 형식인지 확인합니다.
       try {
         const parsed = JSON.parse(data);
         return JSON.stringify(parsed, null, 2);
       } catch {
-        // If not JSON, return as string (could be markdown)
+        // JSON이 아니면 문자열 그대로 돌려줍니다. 마크다운일 수도 있습니다.
         return data;
       }
     } else if (Array.isArray(data)) {
@@ -80,15 +80,15 @@ export function ActivityTimeline({
   };
 
   const isJsonData = (data: any): boolean => {
-    // Handle new structured data types
+    // 새 구조화 데이터 형식을 처리합니다.
     if (typeof data === "object" && data !== null && data.type) {
       if (data.type === 'sources') {
-        return false; // Let ReactMarkdown handle this
+        return false; // 이 데이터는 ReactMarkdown으로 표시합니다.
       }
       return data.type === 'functionCall' || data.type === 'functionResponse';
     }
     
-    // Existing logic
+    // 예전 데이터 형식 처리
     if (typeof data === "string") {
       try {
         JSON.parse(data);
@@ -227,7 +227,7 @@ export function ActivityTimeline({
                   </div>
                 )}
               </div>
-            ) : !isLoading ? ( // Only show "No activity" if not loading and no events
+            ) : !isLoading ? ( // 로딩 중이 아니고 이벤트도 없을 때만 "활동 없음"을 표시합니다.
               <div className="flex flex-col items-center justify-center h-full text-neutral-500 pt-10">
                 <Info className="h-6 w-6 mb-3" />
                 <p className="text-sm">No activity to display.</p>

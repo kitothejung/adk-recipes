@@ -6,7 +6,7 @@ import { Loader2, Send } from "lucide-react";
 interface InputFormProps {
   onSubmit: (query: string) => void;
   isLoading: boolean;
-  context?: 'homepage' | 'chat'; // Add new context prop
+  context?: 'homepage' | 'chat'; // 입력 폼이 첫 화면과 대화 화면 중 어디에 있는지 나타냅니다.
 }
 
 export function InputForm({ onSubmit, isLoading, context = 'homepage' }: InputFormProps) {
