@@ -197,6 +197,8 @@ bin/
 
 # Local VSCode settings
 .vscode/
+!core/python/deep-search-langgraph-only/.vscode/
+!core/python/deep-search-langgraph-only/.vscode/**
 
 # Gemini CLI
 GEMINI.md

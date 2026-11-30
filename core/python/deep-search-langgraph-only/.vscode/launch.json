@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Deep Search LangGraph Only (CPU + Tavily)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.cli",
+      "args": ["${input:researchTopic}"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "envFile": "${workspaceFolder}/app/.env",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "researchTopic",
+      "type": "promptString",
+      "description": "검색할 조사 주제를 입력하세요",
+      "default": "갤럭시 폴드와 아이폰 폴드의 최근 1개월 선호도 조사"
+    }
+  ]
+}
