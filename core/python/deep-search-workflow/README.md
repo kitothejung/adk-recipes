@@ -1,53 +1,46 @@
 # Deep Search Workflow
 
-A CLI-first research assistant built with the graph-based Google ADK Workflow API. This implementation is separate from the original deep-search recipe, which remains unchanged.
+Google ADK 기반 리서치 앱입니다. 사용자는 글로벌 HTTP Load Balancer를 거쳐 Cloud Run 앱에 접속하고, 앱은 Gemini와 Google Search grounding으로 조사한 뒤 보고서와 세션을 저장합니다.
 
-The conversational planner requires explicit approval before starting the research graph. The graph creates an outline, searches the web, evaluates completeness, runs a bounded refinement cycle when needed, and writes a cited report.
+## Google Cloud 구조
 
-## Run locally
+![Google Cloud 리소스와 권한 구조](docs/images/cloud-architecture.svg)
 
-Requirements: Python 3.11 or 3.12, uv, Google Cloud CLI, and a Google Cloud project with Vertex AI enabled.
+서비스 아이콘은 [Google Cloud 공식 아이콘 라이브러리](https://cloud.google.com/icons)에서 가져왔습니다.
 
-~~~
-uv sync
-Copy-Item app/.env.example app/.env
-# Set GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION, and MODEL_NAME in app/.env
-gcloud auth application-default login
-uv run adk run app --in_memory
-~~~
+앱은 Vertex AI, Firestore Native(`nam5`), 비공개 Cloud Storage를 사용합니다. OpenTelemetry trace와 앱 로그는 Cloud Trace 및 Cloud Logging으로 전달되고, Grafana Cloud Run 서비스에서도 조회할 수 있습니다.
 
-Enter a research topic in the ADK CLI. Review the proposed plan, then explicitly approve it to start research. Type exit to end the session.
+## 배포된 화면
 
-## Workflow graph
+### 앱 사용 화면
 
-~~~mermaid
-flowchart TD
-  U[User question] --> P["interactive_planner_agent<br/>LlmAgent + AgentTool(plan_generator)"]
-  P -->|feedback| P
-  P -->|explicit approval; calls workflow tool| S["research_pipeline<br/>Workflow"]
-  S --> I["prepare_research<br/>typed node input"]
-  I --> O["section_planner<br/>LlmAgent"]
-  O --> R["section_researcher<br/>LlmAgent + google_search"]
-  R --> E["research_evaluator<br/>LlmAgent + Feedback schema"]
-  E --> Q["route_after_evaluation<br/>Event(route=refine / finish)"]
-  Q -->|refine| F["enhanced_search_executor<br/>LlmAgent"]
-  F --> E
-  Q -->|pass or retry cap| C["report_composer_with_citations<br/>LlmAgent + citation callback"]
-  C --> D[Final report]
-~~~
+![Cloud Run에 배포된 ADK 앱 화면](docs/images/deployed-app.png)
 
-The planner stays a conversational LlmAgent. The bounded research pipeline is an ADK Workflow exposed as a node tool, rather than an LlmAgent sub-agent. Its conditional graph cycle replaces deprecated SequentialAgent and LoopAgent orchestration.
+### Cloud Run 서비스 모니터링
 
-The shared ADK/LangGraph comparison flow and main API calls are documented in ../deep-search-design.md.
+Cloud Run 콘솔에서 요청 수와 지연 시간 등 앱 서비스 지표를 확인합니다.
 
-## Configuration
+![Cloud Run 서비스 모니터링 화면](docs/images/cloud-run-service.png)
 
-app/.env configures the Vertex AI project, location, and model. MAX_SEARCH_ITERATIONS limits follow-up research passes; zero means run initial research and compose the report without a refinement pass.
+### ADK Traces 탭
 
-## Checks
+![앱에서 확인한 trace span](docs/images/adk-trace.png)
 
-~~~
-uv run pytest -q
-~~~
+### Google Cloud Trace · OpenTelemetry
 
-The tests cover module import, graph construction, pass/fail routing, and retry-cap behavior. An ADK CLI session was also exercised against Vertex AI and Google Search grounding.
+Cloud Run 앱의 OTel span을 Trace 탐색기에서 확인한 화면입니다.
+
+![OpenTelemetry trace 탐색기](docs/images/otel-trace-explorer.png)
+
+## 권한 요약
+
+| 주체 | 범위와 역할 |
+|---|---|
+| 앱 런타임 서비스 계정 | 프로젝트: `roles/aiplatform.user`, `roles/datastore.user`, `roles/cloudtrace.agent`, `roles/telemetry.tracesWriter`, `roles/logging.logWriter`; 원문 버킷: `roles/storage.objectCreator` |
+| Cloud Build 기본 Compute 서비스 계정 | 소스 버킷: `roles/storage.objectViewer`; Artifact Registry 저장소: `roles/artifactregistry.writer`; 프로젝트: `roles/logging.logWriter` |
+| Grafana 서비스 계정 | 프로젝트: `roles/cloudtrace.user`, `roles/logging.viewer`, `roles/logging.viewAccessor`; 비밀번호 secret: `roles/secretmanager.secretAccessor` |
+| 공개 접근 | 앱과 Grafana Cloud Run 서비스에 `allUsers` `roles/run.invoker`; Grafana 화면은 로그인 필요 |
+
+외부 Load Balancer는 HTTP 80으로 동작합니다.
+
+세부 구성은 [배포 운영 문서](docs/deployment-operations.md)를 참고하세요. [README.ko.md](README.ko.md)는 별도로 유지합니다.
