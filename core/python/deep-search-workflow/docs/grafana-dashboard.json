@@ -1,0 +1,26 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {
+      "datasource": {"type": "text", "uid": "-- Grafana --"},
+      "gridPos": {"h": 12, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "options": {
+        "code": {"language": "plaintext", "showLineNumbers": false, "showMiniMap": false},
+        "content": "## 질문별 OpenTelemetry 관측\n\n이 서비스는 질문 처리 때 생성되는 OTel trace와 log만 수집하도록 구성했습니다. 주기적인 애플리케이션 메트릭 export와 CPU·메모리·인스턴스 메트릭 패널은 사용하지 않습니다.\n\n- **Trace 확인**: 왼쪽 **Explore** → **Google Cloud Trace**를 선택하고 시간 범위를 질문 실행 시간으로 설정합니다. ADK agent/model/tool span과 `deep_search.source_archive`, `deep_search.report_persist` span을 확인합니다.\n- **Log 확인**: **Explore** → **Google Cloud Logging**에서 같은 시간대의 Cloud Run 로그를 조회합니다. Trace ID 링크로 관련 로그를 연결할 수 있습니다.\n- **민감정보**: 프롬프트와 보고서 본문은 span attribute에 기록하지 않습니다.\n\nCloud Run의 기본 platform metrics는 Google Cloud에서 자동 수집되지만 fully managed Cloud Run에서는 메트릭 ingestion 비용이 없습니다. 이 Grafana 대시보드에서는 해당 metrics를 조회하지 않습니다.",
+        "mode": "markdown"
+      },
+      "pluginVersion": "13.3.2",
+      "title": "OpenTelemetry traces and logs",
+      "type": "text"
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["deep-search", "otel", "trace", "logging"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "title": "Deep Search Workflow OTel",
+  "uid": "deep-search-workflow",
+  "version": 2
+}

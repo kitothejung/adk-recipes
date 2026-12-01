@@ -1,0 +1,28 @@
+apiVersion: 1
+
+datasources:
+  - name: Google Cloud Trace
+    uid: gcp-trace
+    type: googlecloud-trace-datasource
+    access: proxy
+    editable: false
+    jsonData:
+      authenticationType: gce
+      defaultProject: ${GOOGLE_CLOUD_PROJECT}
+      projectListFilter: ${GOOGLE_CLOUD_PROJECT}
+      tracesToLogsV2:
+        datasourceUid: gcp-logging
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        filterByTraceID: true
+  - name: Google Cloud Logging
+    uid: gcp-logging
+    type: googlecloud-logging-datasource
+    access: proxy
+    editable: false
+    jsonData:
+      authenticationType: gce
+      defaultProject: ${GOOGLE_CLOUD_PROJECT}
+      projectListFilter: ${GOOGLE_CLOUD_PROJECT}
+      logsToTraces:
+        datasourceUid: gcp-trace

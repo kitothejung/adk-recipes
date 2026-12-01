@@ -1,0 +1,9 @@
+.gcloudignore
+.git
+.venv
+**/__pycache__/**
+terraform/.terraform/**
+terraform/terraform.tfvars
+terraform/terraform.tfstate*
+.env
+app/.env

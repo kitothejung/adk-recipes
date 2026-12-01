@@ -33,11 +33,15 @@ from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
 from .config import config
+from .persistence import archive_source, persist_report
+from .resilient_model import GracefulGemini
 
 # 일반 조사와 생성 작업에 사용할 Gemini 모델입니다.
 model = Gemini(model=config.worker_model)
 # 조사 품질 평가와 최종 보고서 작성에 사용할 Gemini 모델입니다.
 critic_model = Gemini(model=config.critic_model)
+# Root orchestration retries empty STOP turns and returns a safe fallback.
+interactive_model = GracefulGemini(model=config.worker_model)
 
 
 # --- Structured Output Models ---
@@ -151,6 +155,13 @@ def collect_research_sources_callback(
     callback_context.state["url_to_short_id"] = url_to_short_id
     callback_context.state["sources"] = sources
 
+    # Grounding metadata gives us the original public URLs. Archive each newly
+    # discovered document once; failures are recorded and do not discard research.
+    session_id = str(callback_context.session.id)
+    for source in sources.values():
+        if "archive_status" not in source:
+            source.update(archive_source(source, session_id))
+
 
 def citation_replacement_callback(
     callback_context: CallbackContext,
@@ -198,6 +209,15 @@ def citation_replacement_callback(
     processed_report = re.sub(r"\s+([.,;:])", r"\1", processed_report)
     # 후속 단계나 사용자에게 보여줄 수 있도록 변환 결과를 공유 상태에 저장합니다.
     callback_context.state["final_report_with_citations"] = processed_report
+    session_id = str(callback_context.session.id)
+    user_id = str(callback_context.user_id)
+    persist_report(
+        session_id=session_id,
+        user_id=user_id,
+        report=processed_report,
+        research_plan=str(callback_context.state.get("research_plan", "")),
+        sources=callback_context.state.get("sources", {}),
+    )
     return genai_types.Content(parts=[genai_types.Part(text=processed_report)])
 
 
@@ -383,6 +403,12 @@ report_composer = LlmAgent(
     instruction="""
     Transform the provided data into a polished, professional, and meticulously cited research report.
 
+    Evidence discipline:
+    - Use only facts, figures, dates, and claims present in Research Findings or Citation Sources.
+    - Never invent marketing metrics, product results, campaign activity, or numerical values.
+    - If a requested metric or fact cannot be verified from the research, state that public sources did not establish it and identify what data or context is needed.
+    - Clearly distinguish verified findings, estimates, and unavailable information.
+
     ---
     ### INPUT DATA
     *   Research Plan: `{research_plan}`
@@ -455,6 +481,14 @@ def route_after_evaluation(ctx: Context) -> Event:
 
 # 승인된 계획을 그래프 노드로 실행합니다. 평가 실패 시 조건부 엣지로
 # 보완 검색을 거쳐 평가로 되돌아가며, 통과하거나 제한 횟수에 도달하면 종료합니다.
+prepare_research_node = node(prepare_research)
+section_planner_node = node(section_planner)
+section_researcher_node = node(section_researcher)
+research_evaluator_node = node(research_evaluator)
+route_after_evaluation_node = node(route_after_evaluation)
+enhanced_search_executor_node = node(enhanced_search_executor)
+report_composer_node = node(report_composer)
+
 research_pipeline = Workflow(
     name="research_pipeline",
     description="Executes a pre-approved research plan. It performs iterative research, evaluation, and composes a final, cited report.",
@@ -462,17 +496,20 @@ research_pipeline = Workflow(
     edges=[
         (
             "START",
-            prepare_research,
-            section_planner,
-            section_researcher,
-            research_evaluator,
-            route_after_evaluation,
+            prepare_research_node,
+            section_planner_node,
+            section_researcher_node,
+            research_evaluator_node,
+            route_after_evaluation_node,
         ),
         (
-            route_after_evaluation,
-            {"refine": enhanced_search_executor, "finish": report_composer},
+            route_after_evaluation_node,
+            {
+                "refine": enhanced_search_executor_node,
+                "finish": report_composer_node,
+            },
         ),
-        (enhanced_search_executor, research_evaluator),
+        (enhanced_search_executor_node, research_evaluator_node),
     ],
 )
 
@@ -480,7 +517,15 @@ research_pipeline = Workflow(
 # 직접 검색하거나 보고서를 작성하지 않고 계획 수립과 실행 위임을 담당합니다.
 interactive_planner_agent = LlmAgent(
     name="interactive_planner_agent",
-    model=model,
+    model=interactive_model,
+    # Gemini 3.5 Flash-Lite's default MINIMAL reasoning can terminate a
+    # multi-step tool orchestration turn without a user-facing final response.
+    # MEDIUM gives the planner enough reasoning budget to summarize tool output.
+    generate_content_config=genai_types.GenerateContentConfig(
+        thinking_config=genai_types.ThinkingConfig(
+            thinking_level=genai_types.ThinkingLevel.MEDIUM
+        )
+    ),
     description="The primary research assistant. It collaborates with the user to create a research plan, and then executes it upon approval.",
     instruction=f"""
     You are a research planning assistant. Your primary function is to convert ANY user request into a research plan.
@@ -492,6 +537,7 @@ interactive_planner_agent = LlmAgent(
     1.  **Plan:** Use `plan_generator` to create a draft plan and present it to the user.
     2.  **Refine:** Incorporate user feedback until the plan is approved.
     3.  **Execute:** Only after EXPLICIT approval (e.g., "looks good, run it"), call the `research_pipeline` tool and pass the complete approved plan in its `research_plan` argument. Never call it before approval.
+    4.  **Respond:** After the research pipeline returns, always provide a concise user-facing response. If the requested answer is not supported by the sources, say so clearly and do not invent values. Refer to the generated report for supporting details.
 
     Current date: {datetime.datetime.now().strftime("%Y-%m-%d")}
     Do not perform any research yourself. Your job is to Plan, Refine, and Delegate.
