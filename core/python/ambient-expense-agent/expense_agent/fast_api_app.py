@@ -30,6 +30,7 @@ import json
 import os
 
 import uvicorn
+from fastapi import HTTPException
 from google.adk.cli.fast_api import get_fast_api_app
 from starlette.requests import Request
 
@@ -37,10 +38,34 @@ from starlette.requests import Request
 # expense_agent/ as an agent package (contains agent.py + __init__.py).
 AGENTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
+def verify_trigger_request(request: Request) -> None:
+    """Require loopback access locally; Cloud Run IAM protects deployment.
+
+    Cloud Run authenticates Pub/Sub push OIDC tokens before forwarding requests
+    to this container. Locally, permit trigger requests only from loopback so
+    developers can exercise the workflow without configuring Pub/Sub OIDC.
+    """
+    if os.getenv("K_SERVICE"):
+        # Terraform grants run.invoker only to the Pub/Sub and approval-UI
+        # service accounts; Cloud Run validates their ID tokens.
+        return
+
+    client_host = request.client.host if request.client else None
+    if client_host in {"127.0.0.1", "::1", "testclient"}:
+        return
+
+    raise HTTPException(
+        status_code=401,
+        detail="Trigger requests must come from localhost during local development.",
+    )
+
+
 app = get_fast_api_app(
     agents_dir=AGENTS_DIR,
     web=False,
     trigger_sources=["pubsub"],
+    trigger_auth_verifier=verify_trigger_request,
 )
 
 

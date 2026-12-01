@@ -504,7 +504,7 @@ export default function App() {
     ],
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to bottom on new messages
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 새 메시지가 오면 아래로 스크롤합니다.
   useEffect(() => {
     if (scrollAreaRef.current) {
       const scrollViewport = scrollAreaRef.current.querySelector(
