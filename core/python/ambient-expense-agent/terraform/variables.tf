@@ -23,6 +23,17 @@ variable "region" {
   default     = "us-east1"
 }
 
+variable "vertex_location" {
+  description = "Vertex AI location used by the agent model."
+  type        = string
+  default     = "global"
+}
+
+variable "model_name" {
+  description = "Vertex AI Gemini model used for expense risk review."
+  type        = string
+}
+
 variable "backend_service_name" {
   description = "Name of the backend Cloud Run service (ADK agent)."
   type        = string

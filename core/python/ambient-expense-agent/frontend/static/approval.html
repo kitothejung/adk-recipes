@@ -285,6 +285,27 @@
       border-radius: 4px;
       font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
     }
+
+    .test-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 24px;
+      margin-bottom: 24px;
+    }
+
+    .test-panel h2 { font-size: 1rem; margin-bottom: 6px; }
+    .test-panel > p { color: var(--text-secondary); font-size: 0.8125rem; margin-bottom: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; color: var(--text-secondary); }
+    .form-grid input, .form-grid select { width: 100%; border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px; font: inherit; color: var(--text); background: white; }
+    .form-grid .wide { grid-column: 1 / -1; }
+    .test-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+    .test-actions .btn { background: var(--accent); color: white; border-color: var(--accent); }
+    .test-actions .btn:hover { background: var(--accent-hover); }
+    #submit-result { font-size: 0.8125rem; }
+    @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } .form-grid .wide { grid-column: auto; } }
   </style>
 </head>
 <body>
@@ -299,6 +320,23 @@
   </div>
 
   <div class="container">
+    <section class="test-panel">
+      <h2>Submit a test expense</h2>
+      <p>Sample details are prefilled. Submit an expense of $100 or more to see it appear below for review.</p>
+      <form id="expense-form">
+        <div class="form-grid">
+          <label>Amount (USD)<input name="amount" type="number" min="0.01" step="0.01" value="250" required></label>
+          <label>Submitter<input name="submitter" type="email" value="alice@company.com" required></label>
+          <label>Category<select name="category" required><option value="travel" selected>Travel</option><option value="meals">Meals</option><option value="equipment">Equipment</option><option value="software">Software</option><option value="other">Other</option></select></label>
+          <label>Date<input name="date" type="date" required></label>
+          <label class="wide">Description<input name="description" value="Flight to NYC for client meeting" required></label>
+        </div>
+        <div class="test-actions">
+          <button class="btn" id="submit-expense-btn" type="submit">Submit test expense</button>
+          <span id="submit-result" role="status"></span>
+        </div>
+      </form>
+    </section>
     <div class="toolbar">
       <p id="toolbar-text">Loading expenses...</p>
       <button class="btn" onclick="loadPending()">Refresh</button>
@@ -311,6 +349,35 @@
   <script>
     const BASE = window.location.origin;
     const APP = 'expense_agent';
+
+    const dateInput = document.querySelector('input[name="date"]');
+    dateInput.value = new Date().toISOString().slice(0, 10);
+
+    document.getElementById('expense-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = document.getElementById('submit-expense-btn');
+      const result = document.getElementById('submit-result');
+      button.disabled = true;
+      result.textContent = 'Submitting…';
+      result.style.color = 'var(--text-secondary)';
+      const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
+      payload.amount = Number(payload.amount);
+      try {
+        const response = await fetch(`${BASE}/submit-expense`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok || data.error) throw new Error(data.error || `HTTP ${response.status}`);
+        result.textContent = 'Expense submitted. Refreshing the approval list…';
+        result.style.color = 'var(--green)';
+        setTimeout(loadPending, 1500);
+      } catch (error) {
+        result.textContent = `Could not submit: ${error.message}`;
+        result.style.color = 'var(--red)';
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     function formatCurrency(amount) {
       return new Intl.NumberFormat('en-US', {

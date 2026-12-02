@@ -25,16 +25,18 @@ Locally, calls the backend directly without auth.
 """
 
 import asyncio
+import base64
 import json
 import logging
 import os
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +194,61 @@ async def pending_approvals():
         return []
 
 
+@app.post("/submit-expense")
+async def submit_expense(request: Request):
+    """Submit a test expense through the same ADK Pub/Sub trigger endpoint."""
+    body = await request.json()
+    if not isinstance(body, dict):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=400, detail="Expected a JSON object.")
+    try:
+        amount = float(body.get("amount", 0))
+    except (TypeError, ValueError):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=400, detail="Amount must be a number.")
+    if amount <= 0:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero.")
+
+    expense = {
+        "amount": amount,
+        "submitter": str(body.get("submitter", "")).strip(),
+        "category": str(body.get("category", "")).strip(),
+        "description": str(body.get("description", "")).strip(),
+        "date": str(body.get("date", "")).strip(),
+    }
+    if not all(expense.values()):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=400, detail="All expense fields are required.")
+
+    trigger_body = {
+        "message": {
+            "data": base64.b64encode(json.dumps(expense).encode()).decode(),
+            "attributes": {"source": "approval-ui-test"},
+        },
+        "subscription": PUBSUB_SUBSCRIPTION,
+    }
+    headers = await _get_auth_headers()
+    headers["Content-Type"] = "application/json"
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.post(
+            f"{BACKEND_URL}/apps/{APP_NAME}/trigger/pubsub",
+            json=trigger_body,
+            headers=headers,
+        )
+    from fastapi.responses import JSONResponse
+
+    try:
+        result = resp.json()
+    except ValueError:
+        result = {"detail": resp.text}
+    return JSONResponse(status_code=resp.status_code, content=result)
+
+
 @app.post("/approve")
 async def approve(request: Request):
     """Proxy an approval/rejection decision to the backend's POST /run."""
@@ -203,6 +260,105 @@ async def approve(request: Request):
             f"{BACKEND_URL}/run", json=body, headers=headers, timeout=30.0
         )
     return resp.json()
+
+
+@app.api_route("/adk", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+async def adk_ui_redirect():
+    """Keep the ADK UI entry URL consistent with its path prefix."""
+    return RedirectResponse(url="/adk/", status_code=307)
+
+
+@app.get("/adk/")
+async def adk_ui_entry():
+    """Open the bundled ADK UI at its expected path."""
+    return RedirectResponse(url="/adk/dev-ui/", status_code=307)
+
+
+@app.api_route(
+    "/adk/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
+async def adk_ui_proxy(path: str, request: Request) -> StreamingResponse:
+    """Proxy the ADK development UI through this IAP-protected service.
+
+    The backend stays private to Cloud Run invokers. This frontend obtains its
+    normal service identity token and forwards ADK UI/API traffic over the
+    existing authenticated service-to-service connection.
+    """
+    headers = {
+        key: value
+        for key, value in request.headers.items()
+        if key.lower()
+        not in {
+            "host",
+            "authorization",
+            "x-serverless-authorization",
+            "forwarded",
+            "x-forwarded-host",
+            "x-forwarded-proto",
+            "content-length",
+            "connection",
+            "transfer-encoding",
+        }
+    }
+    # The ADK server checks same-origin requests. Preserve the browser's
+    # IAP-protected origin instead of forwarding Cloud Run's internal host.
+    origin = request.headers.get("origin")
+    if origin:
+        parsed_origin = urlsplit(origin)
+        headers["x-forwarded-host"] = parsed_origin.netloc
+        headers["x-forwarded-proto"] = parsed_origin.scheme
+    else:
+        headers["x-forwarded-host"] = request.headers.get(
+            "host", request.url.netloc
+        )
+        headers["x-forwarded-proto"] = request.url.scheme
+    headers.update(await _get_auth_headers())
+    # ADK's UI lives at /dev-ui/. Its compiled assets use the configured
+    # /adk prefix, while API calls use /adk/apps, /adk/run, and /adk/dev.
+    if path.startswith("dev-ui/"):
+        upstream_path = path
+    elif path.startswith("assets/") or (
+        "." in path.rsplit("/", 1)[-1]
+        and path.rsplit(".", 1)[-1] in {"js", "css", "ico", "svg", "png", "woff", "woff2"}
+    ):
+        upstream_path = f"dev-ui/{path}"
+    else:
+        upstream_path = path
+    upstream_url = f"{BACKEND_URL}/{upstream_path}"
+    if request.url.query:
+        upstream_url = f"{upstream_url}?{request.url.query}"
+
+    client = httpx.AsyncClient(timeout=None, follow_redirects=False)
+    try:
+        upstream_request = client.build_request(
+            request.method,
+            upstream_url,
+            headers=headers,
+            content=await request.body(),
+        )
+        upstream_response = await client.send(upstream_request, stream=True)
+    except Exception:
+        await client.aclose()
+        raise
+
+    response_headers = {
+        key: value
+        for key, value in upstream_response.headers.items()
+        if key.lower()
+        not in {"connection", "keep-alive", "transfer-encoding", "content-length"}
+    }
+
+    async def close_upstream() -> None:
+        await upstream_response.aclose()
+        await client.aclose()
+
+    return StreamingResponse(
+        upstream_response.aiter_raw(),
+        status_code=upstream_response.status_code,
+        headers=response_headers,
+        background=BackgroundTask(close_upstream),
+    )
 
 
 if __name__ == "__main__":

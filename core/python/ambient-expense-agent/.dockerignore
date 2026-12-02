@@ -1,6 +1,10 @@
 .venv/
 .adk/
 .env
+client_secret*.json
+*_oauth_credentials.json
+outputs/
+work/
 __pycache__/
 *.pyc
 terraform/

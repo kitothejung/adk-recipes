@@ -63,9 +63,9 @@ def verify_trigger_request(request: Request) -> None:
 
 app = get_fast_api_app(
     agents_dir=AGENTS_DIR,
-    web=False,
+    web=True,
+    url_prefix="/adk",
     trigger_sources=["pubsub"],
-    trigger_auth_verifier=verify_trigger_request,
 )
 
 
@@ -83,6 +83,7 @@ async def normalize_pubsub_subscription(request: Request, call_next):  # type: i
         request.url.path.endswith("/trigger/pubsub")
         and request.method == "POST"
     ):
+        verify_trigger_request(request)
         body = await request.body()
         try:
             data = json.loads(body)

@@ -34,11 +34,24 @@ resource "google_cloud_run_v2_service" "backend" {
     containers {
       image = var.backend_image
 
+      env {
+        name  = "GOOGLE_CLOUD_PROJECT"
+        value = var.project_id
+      }
+      env {
+        name  = "GOOGLE_CLOUD_LOCATION"
+        value = var.vertex_location
+      }
+      env {
+        name  = "MODEL_NAME"
+        value = var.model_name
+      }
+
       resources {
         cpu_idle = false
       }
 
-}
+    }
   }
 
   depends_on = [google_project_service.apis]
@@ -67,7 +80,9 @@ resource "google_cloud_run_v2_service" "frontend" {
 
       env {
         name  = "BACKEND_URL"
-        value = google_cloud_run_v2_service.backend.uri
+        # Use Cloud Run's deterministic service URL for service-to-service
+        # ID-token audience validation.
+        value = "https://${var.backend_service_name}-${data.google_project.project.number}.${var.region}.run.app"
       }
       env {
         name  = "USE_SERVICE_AUTH"

@@ -48,9 +48,11 @@ locals {
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
     "iap.googleapis.com",
+    "iamcredentials.googleapis.com",
     "monitoring.googleapis.com",
     "pubsub.googleapis.com",
     "run.googleapis.com",
+    "iamcredentials.googleapis.com",
   ]
 }
 

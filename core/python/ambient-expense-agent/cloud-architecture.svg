@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1550" viewBox="0 0 1600 1550" role="img" aria-labelledby="title desc">
+<title id="title">Ambient Expense Agent Google Cloud architecture</title>
+<desc id="desc">상단의 공통 IAP 로그인 아래 좌우로 승인 웹과 Pub/Sub 발행 흐름을 나눠 표시하고, 중앙 백엔드와 하단 AI·관측·배포·저장소로 이어집니다.</desc>
+<defs>
+ <marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#5f6368"/></marker>
+ <marker id="arrb" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#4285f4"/></marker>
+ <marker id="arrd" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#7b61a8"/></marker>
+ <style>text{font-family:Arial,'Noto Sans KR',sans-serif;fill:#202124}.title{font-size:30px;font-weight:700}.section{font-size:21px;font-weight:700}.bt{font-size:17px;font-weight:700}.body{font-size:15px}.small{font-size:13px}.label{font-size:13px;fill:#3c4043}.panel{fill:#f8fafd;stroke:#c6dafc;stroke-width:2}.auth{fill:#fce8e6;stroke:#ea4335;stroke-width:2}.app{fill:#e8f0fe;stroke:#4285f4;stroke-width:2}.data{fill:#fef7e0;stroke:#f9ab00;stroke-width:2}.human{fill:#e6f4ea;stroke:#34a853;stroke-width:2}.neutral{fill:#f1f3f4;stroke:#80868b;stroke-width:2}.flow{fill:none;stroke:#5f6368;stroke-width:2;marker-end:url(#arr)}.request{fill:none;stroke:#4285f4;stroke-width:2.2;marker-end:url(#arrb)}.perm{fill:none;stroke:#7b61a8;stroke-width:1.8;stroke-dasharray:6 5;marker-end:url(#arrd)}</style>
+</defs>
+<rect width="1600" height="1550" fill="white"/>
+<text x="50" y="50" class="title">Ambient Expense Agent · Google Cloud 구조</text>
+<text x="50" y="80" class="body">실선 화살표는 요청·데이터 흐름, 점선은 권한 관계입니다.</text>
+<!-- shared auth first -->
+<rect x="40" y="110" width="1520" height="205" rx="18" class="panel"/><text x="65" y="145" class="section">1. 공통 사용자 인증 경계</text>
+<rect x="120" y="185" width="250" height="75" rx="12" class="human"/><text x="245" y="216" text-anchor="middle" class="bt">사용자 브라우저</text><text x="245" y="241" text-anchor="middle" class="body">경비 제출 · 승인 담당자</text>
+<rect x="575" y="180" width="300" height="85" rx="12" class="auth"/><text x="725" y="213" text-anchor="middle" class="bt">IAP</text><text x="725" y="239" text-anchor="middle" class="body">OAuth 로그인 · IAM 접근 검사</text>
+<rect x="1080" y="175" width="360" height="95" rx="12" class="auth"/><text x="1260" y="207" text-anchor="middle" class="bt">Google Auth Platform</text><text x="1260" y="233" text-anchor="middle" class="body">External OAuth 웹 클라이언트</text><text x="1260" y="256" text-anchor="middle" class="small">Client ID + Secret은 IAP 설정에 저장</text>
+<path d="M370 222 H567" class="request"/><text x="420" y="210" class="label">HTTPS 로그인</text><path d="M875 222 H1072" class="flow"/><text x="915" y="210" class="label">OAuth 인증 · 콜백</text>
+<text x="950" y="295" class="small">IAP-secured Web App User IAM 역할이 있는 계정만 통과</text>
+<!-- side-by-side ingress -->
+<rect x="40" y="345" width="735" height="390" rx="18" class="panel"/><text x="65" y="380" class="section">2A. 승인 웹 흐름 (좌측)</text>
+<rect x="115" y="420" width="290" height="82" rx="12" class="human"/><text x="260" y="452" text-anchor="middle" class="bt">expense-approval-ui</text><text x="260" y="478" text-anchor="middle" class="body">승인 UI · 테스트 입력 · /adk 프록시</text>
+<rect x="470" y="420" width="240" height="82" rx="12" class="auth"/><text x="590" y="452" text-anchor="middle" class="bt">approval-ui-invoker</text><text x="590" y="478" text-anchor="middle" class="small">프런트엔드 런타임 계정</text>
+<rect x="225" y="585" width="360" height="88" rx="12" class="app"/><text x="405" y="619" text-anchor="middle" class="bt">공통 ADK 백엔드 API</text><text x="405" y="645" text-anchor="middle" class="body">승인·거절 · ADK Dev UI 프록시</text>
+<path d="M725 265 V322 H260 V412" class="request"/><text x="300" y="337" class="label">IAP 인증 후 브라우저 요청</text>
+<path d="M405 461 H462" class="perm"/><path d="M590 502 V550 H405 V577" class="request"/><text x="475" y="539" class="label">ID 토큰 · run.invoker</text>
+<path d="M260 502 V560 H340 V577" class="request"/><text x="104" y="550" class="label">UI API 요청</text>
+<rect x="100" y="690" width="330" height="30" rx="8" class="auth"/><text x="265" y="711" text-anchor="middle" class="small">IAP 서비스 에이전트 → frontend run.invoker</text><path d="M430 705 H690 V502 H710" class="perm"/>
+<!-- right pubsub -->
+<rect x="825" y="345" width="735" height="390" rx="18" class="panel"/><text x="850" y="380" class="section">2B. Pub/Sub 경비 이벤트 흐름 (우측)</text>
+<rect x="875" y="420" width="210" height="82" rx="12" class="human"/><text x="980" y="452" text-anchor="middle" class="bt">경비 이벤트 게시자</text><text x="980" y="478" text-anchor="middle" class="small">외부 시스템 / 승인 UI 테스트</text>
+<rect x="1150" y="420" width="330" height="82" rx="12" class="app"/><text x="1315" y="452" text-anchor="middle" class="bt">Pub/Sub · expense-reports</text><text x="1315" y="478" text-anchor="middle" class="body">토픽</text>
+<rect x="1150" y="565" width="330" height="75" rx="12" class="app"/><text x="1315" y="596" text-anchor="middle" class="bt">expense-reports-push</text><text x="1315" y="621" text-anchor="middle" class="small">인증된 push 구독</text>
+<rect x="875" y="565" width="210" height="75" rx="12" class="auth"/><text x="980" y="596" text-anchor="middle" class="bt">expense-agent-invoker</text><text x="980" y="621" text-anchor="middle" class="small">OIDC 대상 서비스 계정</text>
+<rect x="1150" y="660" width="330" height="50" rx="10" class="data"/><text x="1315" y="691" text-anchor="middle" class="body">Dead-letter topic · 최대 5회 실패</text>
+<path d="M1085 461 H1142" class="flow"/><path d="M1315 502 V557" class="flow"/><path d="M1150 602 H1093" class="perm"/><path d="M1315 640 V652" class="flow"/>
+<!-- convergence into shared backend -->
+<rect x="370" y="790" width="860" height="155" rx="18" class="app"/><text x="800" y="830" text-anchor="middle" class="section">3. 공통 백엔드 · Cloud Run</text><text x="800" y="870" text-anchor="middle" class="bt">ambient-expense-agent</text><text x="800" y="900" text-anchor="middle" class="body">ADK API · Pub/Sub trigger · Dev UI · 워크플로 실행</text>
+<path d="M405 673 V770 H600 V782" class="request"/><text x="420" y="758" class="label">승인 API 및 /adk 프록시</text>
+<path d="M1315 640 V755 H1000 V782" class="request"/><text x="1110" y="750" class="label">OIDC 인증 push</text>
+<!-- backend identity strip -->
+<rect x="545" y="965" width="510" height="48" rx="10" class="auth"/><text x="800" y="995" text-anchor="middle" class="body">기본 Compute 서비스 계정 · roles/aiplatform.user</text>
+<!-- lower ops -->
+<rect x="40" y="1040" width="735" height="220" rx="18" class="panel"/><text x="65" y="1075" class="section">4. AI 분석</text>
+<rect x="95" y="1115" width="285" height="90" rx="12" class="app"/><text x="237" y="1148" text-anchor="middle" class="bt">ADK 조건부 워크플로</text><text x="237" y="1175" text-anchor="middle" class="body">&lt; $100 자동 · ≥ $100 검토</text>
+<rect x="455" y="1115" width="250" height="90" rx="12" class="app"/><text x="580" y="1150" text-anchor="middle" class="bt">Vertex AI · Gemini</text><text x="580" y="1177" text-anchor="middle" class="small">고액 경비 위험 분석</text>
+<path d="M620 945 V1088 H237 V1107" class="request"/><path d="M380 1160 H447" class="request"/><path d="M800 1013 V1090 H580 V1107" class="perm"/><text x="610" y="1080" class="label">Vertex AI 호출 권한</text>
+<rect x="825" y="1040" width="735" height="220" rx="18" class="panel"/><text x="850" y="1075" class="section">5. 로그와 알림</text>
+<rect x="865" y="1115" width="180" height="75" rx="12" class="app"/><text x="955" y="1145" text-anchor="middle" class="bt">Cloud Logging</text><text x="955" y="1170" text-anchor="middle" class="small">구조화 로그</text>
+<rect x="1090" y="1115" width="195" height="75" rx="12" class="app"/><text x="1187" y="1145" text-anchor="middle" class="bt">로그 기반 metric</text><text x="1187" y="1170" text-anchor="middle" class="small">expense-review-alerts</text>
+<rect x="1330" y="1115" width="190" height="75" rx="12" class="app"/><text x="1425" y="1145" text-anchor="middle" class="bt">Cloud Monitoring</text><text x="1425" y="1170" text-anchor="middle" class="small">알림 · 이메일</text>
+<path d="M1045 1152 H1082" class="flow"/><path d="M1285 1152 H1322" class="flow"/><path d="M1225 945 V1025 H955 V1107" class="flow"/><text x="1020" y="1097" class="label">승인 UI 링크 발송</text>
+<!-- delivery/storage bottom -->
+<rect x="40" y="1290" width="735" height="220" rx="18" class="panel"/><text x="65" y="1325" class="section">6. 빌드와 이미지 저장</text>
+<rect x="120" y="1360" width="240" height="80" rx="12" class="app"/><text x="240" y="1393" text-anchor="middle" class="bt">Cloud Build</text><text x="240" y="1418" text-anchor="middle" class="small">이미지 빌드</text>
+<rect x="455" y="1360" width="250" height="80" rx="12" class="app"/><text x="580" y="1393" text-anchor="middle" class="bt">Artifact Registry</text><text x="580" y="1418" text-anchor="middle" class="small">이미지 저장 → Cloud Run</text><path d="M360 1400 H447" class="flow"/>
+<rect x="825" y="1290" width="735" height="220" rx="18" class="panel"/><text x="850" y="1325" class="section">7. 데이터베이스와 파일 스토리지</text>
+<rect x="865" y="1360" width="270" height="80" rx="12" class="data"/><text x="1000" y="1393" text-anchor="middle" class="bt">ADK 세션 · artifact</text><text x="1000" y="1418" text-anchor="middle" class="small">인스턴스 메모리, 비영구</text>
+<rect x="1170" y="1360" width="340" height="80" rx="12" class="neutral"/><text x="1340" y="1393" text-anchor="middle" class="bt">앱용 저장소 없음</text><text x="1340" y="1418" text-anchor="middle" class="small">Cloud SQL · Firestore · Filestore · GCS</text>
+<path d="M800 945 V1270 H1000 V1352" class="flow"/><text x="1010" y="1280" class="label">메모리 상태</text>
+<text x="850" y="1470" class="small">Dead-letter는 실패 메시지용입니다. Cloud Build staging은 앱 파일 저장소와 별개입니다.</text>
+</svg>

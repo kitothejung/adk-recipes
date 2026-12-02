@@ -1,5 +1,7 @@
 PROJECT_ID ?= $(shell gcloud config get-value project 2>/dev/null)
 REGION ?= us-east1
+VERTEX_LOCATION ?= global
+MODEL_NAME ?= gemini-3.5-flash
 BACKEND_SERVICE ?= ambient-expense-agent
 FRONTEND_SERVICE ?= expense-approval-ui
 NOTIFICATION_EMAIL ?= your-email@example.com
@@ -92,6 +94,9 @@ deploy:
 	cd terraform && terraform init -input=false && terraform apply -auto-approve \
 		-var=project_id=$(PROJECT_ID) \
 		-var=region=$(REGION) \
+		-var=region=$(REGION) \
+		-var=vertex_location=$(VERTEX_LOCATION) \
+		-var=model_name=$(MODEL_NAME) \
 		-var=backend_service_name=$(BACKEND_SERVICE) \
 		-var=frontend_service_name=$(FRONTEND_SERVICE) \
 		-var=backend_image=$(BACKEND_IMAGE) \
@@ -132,6 +137,9 @@ clean:
 	cd terraform && terraform destroy -auto-approve \
 		-var=project_id=$(PROJECT_ID) \
 		-var=region=$(REGION) \
+		-var=region=$(REGION) \
+		-var=vertex_location=$(VERTEX_LOCATION) \
+		-var=model_name=$(MODEL_NAME) \
 		-var=backend_service_name=$(BACKEND_SERVICE) \
 		-var=frontend_service_name=$(FRONTEND_SERVICE) \
 		-var=backend_image=$(BACKEND_IMAGE) \
