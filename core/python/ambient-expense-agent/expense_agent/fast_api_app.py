@@ -37,6 +37,7 @@ from starlette.requests import Request
 # The ADK needs the project root as agents_dir so it discovers
 # expense_agent/ as an agent package (contains agent.py + __init__.py).
 AGENTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PUBSUB_SESSION_USER_ID = os.getenv("PUBSUB_SESSION_USER_ID", "user")
 
 
 def verify_trigger_request(request: Request) -> None:
@@ -71,13 +72,11 @@ app = get_fast_api_app(
 
 @app.middleware("http")
 async def normalize_pubsub_subscription(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """Normalize ``projects/.../subscriptions/NAME`` to just ``NAME``.
+    """Normalize the Pub/Sub envelope to the session user used by the ADK UI.
 
-    Pub/Sub push deliveries include the fully-qualified subscription
-    resource path. The ADK trigger handler uses this value as the
-    session ``user_id``. Normalizing to the short name keeps session
-    records clean and consistent with the subscription name used by
-    the frontend when querying for pending approvals.
+    In production, the bundled ADK Dev UI uses the fixed user ID ``user``.
+    Store Pub/Sub-triggered sessions under the same ID so the UI can list
+    them. Local trigger requests retain their supplied subscription name.
     """
     if (
         request.url.path.endswith("/trigger/pubsub")
@@ -88,7 +87,10 @@ async def normalize_pubsub_subscription(request: Request, call_next):  # type: i
         try:
             data = json.loads(body)
             sub = data.get("subscription", "")
-            if "/" in sub:
+            if os.getenv("K_SERVICE"):
+                data["subscription"] = PUBSUB_SESSION_USER_ID
+                request._body = json.dumps(data).encode()
+            elif "/" in sub:
                 data["subscription"] = sub.rsplit("/", 1)[-1]
                 request._body = json.dumps(data).encode()
         except (json.JSONDecodeError, KeyError):

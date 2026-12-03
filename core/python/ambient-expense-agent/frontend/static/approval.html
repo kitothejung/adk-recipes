@@ -368,7 +368,7 @@
         });
         const data = await response.json();
         if (!response.ok || data.error) throw new Error(data.error || `HTTP ${response.status}`);
-        result.textContent = 'Expense submitted. Refreshing the approval list…';
+        result.textContent = 'Published to Pub/Sub. Refreshing the approval list…';
         result.style.color = 'var(--green)';
         setTimeout(loadPending, 1500);
       } catch (error) {

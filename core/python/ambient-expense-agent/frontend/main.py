@@ -44,10 +44,12 @@ BACKEND_URL = os.environ.get("BACKEND_URL", "http://localhost:8080")
 USE_SERVICE_AUTH = os.environ.get("USE_SERVICE_AUTH", "false").lower() == "true"
 APP_NAME = os.environ.get("APP_NAME", "expense_agent")
 
-# The Pub/Sub subscription name is used as user_id by the ADK trigger
-# handler. This must match the ``subscription`` field in trigger requests.
-# For local development the curl test commands use "test-sub".
-PUBSUB_SUBSCRIPTION = os.environ.get("PUBSUB_SUBSCRIPTION", "test-sub")
+# Production matches the bundled ADK Dev UI's fixed ``user`` ID. Locally,
+# keep using the subscription name sent by the local trigger test helper.
+PUBSUB_SESSION_USER_ID = os.environ.get(
+    "PUBSUB_SESSION_USER_ID", os.environ.get("PUBSUB_SUBSCRIPTION", "test-sub")
+)
+PUBSUB_TOPIC = os.environ.get("PUBSUB_TOPIC", "")
 
 # Minimum expense amount that triggers the review path.
 REVIEW_THRESHOLD = 100
@@ -130,6 +132,11 @@ def _extract_pending_approval(session: dict, user_id: str) -> dict | None:
     return item
 
 
+@app.get("/")
+async def root() -> RedirectResponse:
+    """Send the service root to the approval UI."""
+    return RedirectResponse("/approval", status_code=307)
+
 @app.get("/approval")
 async def approval_ui() -> FileResponse:
     """Serve the approval UI."""
@@ -145,7 +152,7 @@ async def pending_approvals():
     is the Pub/Sub subscription name, set automatically by the ADK
     trigger handler when processing incoming messages.
     """
-    user_id = PUBSUB_SUBSCRIPTION
+    user_id = PUBSUB_SESSION_USER_ID
     encoded_uid = quote(user_id, safe="")
     headers = await _get_auth_headers()
 
@@ -196,7 +203,7 @@ async def pending_approvals():
 
 @app.post("/submit-expense")
 async def submit_expense(request: Request):
-    """Submit a test expense through the same ADK Pub/Sub trigger endpoint."""
+    """Publish a test expense to the configured Pub/Sub topic."""
     body = await request.json()
     if not isinstance(body, dict):
         from fastapi import HTTPException
@@ -225,28 +232,44 @@ async def submit_expense(request: Request):
 
         raise HTTPException(status_code=400, detail="All expense fields are required.")
 
-    trigger_body = {
-        "message": {
+    if not PUBSUB_TOPIC:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=503, detail="PUBSUB_TOPIC is not configured.")
+
+    def publish() -> dict:
+        """Call Pub/Sub REST with the Cloud Run service account credentials."""
+        import google.auth
+        from google.auth.transport.requests import AuthorizedSession
+
+        credentials, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/pubsub"]
+        )
+        url = f"https://pubsub.googleapis.com/v1/{PUBSUB_TOPIC}:publish"
+        message = {
             "data": base64.b64encode(json.dumps(expense).encode()).decode(),
             "attributes": {"source": "approval-ui-test"},
-        },
-        "subscription": PUBSUB_SUBSCRIPTION,
-    }
-    headers = await _get_auth_headers()
-    headers["Content-Type"] = "application/json"
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.post(
-            f"{BACKEND_URL}/apps/{APP_NAME}/trigger/pubsub",
-            json=trigger_body,
-            headers=headers,
-        )
-    from fastapi.responses import JSONResponse
+        }
+        with AuthorizedSession(credentials) as session:
+            response = session.post(
+                url, json={"messages": [message]}, timeout=30
+            )
+        response.raise_for_status()
+        return response.json()
 
     try:
-        result = resp.json()
-    except ValueError:
-        result = {"detail": resp.text}
-    return JSONResponse(status_code=resp.status_code, content=result)
+        result = await asyncio.to_thread(publish)
+    except Exception as exc:
+        logger.exception("Failed to publish test expense to Pub/Sub")
+        from fastapi import HTTPException
+
+        raise HTTPException(
+            status_code=502, detail="Could not publish the expense to Pub/Sub."
+        ) from exc
+
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(status_code=202, content=result)
 
 
 @app.post("/approve")
@@ -375,3 +398,4 @@ if __name__ == "__main__":
         os.environ.get("FRONTEND_PORT") or os.environ.get("PORT", "8081")
     )
     uvicorn.run(app, host="0.0.0.0", port=port)  # noqa: S104
+

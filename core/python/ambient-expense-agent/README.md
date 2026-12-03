@@ -1,5 +1,9 @@
 # Ambient Expense Agent (이벤트 기반 경비 처리 에이전트)
 
+## OIDC · IAP · OAuth · IdP 인증 흐름
+
+![IAP와 외부 IdP의 OAuth/OIDC 인증 및 GCP IAM 권한 확인 흐름](image_a88a4f9e.jpeg)
+
 
 ## 배포 URL
 
@@ -20,16 +24,16 @@
 | Cloud Run | `expense-approval-ui`, `ambient-expense-agent` | IAP 보호 승인 UI 및 비공개 ADK 백엔드 실행 |
 | IAP | 프런트엔드 Cloud Run | Google 계정 로그인과 IAP IAM 접근 검사 |
 | Google Auth Platform | External OAuth 웹 클라이언트 | IAP 로그인 자격 증명. 콜백 URI 형식: `https://iap.googleapis.com/v1/oauth/clientIds/CLIENT_ID:handleRedirect` |
-| Cloud IAM | IAP Web App User, Cloud Run Invoker, Vertex AI User, Service Account Token Creator | 사용자·서비스 계정 권한 통제 |
+| Cloud IAM | IAP Web App User, Cloud Run Invoker, Pub/Sub Publisher, Vertex AI User, Service Account Token Creator | 사용자·서비스 계정 권한 통제. 승인 UI 런타임 계정은 경비 테스트 이벤트를 Pub/Sub 토픽에 게시합니다. |
 | IAM Credentials API | Pub/Sub OIDC 토큰 발급 | Pub/Sub 서비스 에이전트가 push용 토큰을 생성 |
-| Pub/Sub | `expense-reports`, `expense-reports-push`, `expense-reports-dead-letter` | 경비 이벤트, push 재시도, 실패 메시지 격리 |
+| Pub/Sub | `expense-reports`, `expense-reports-push`, `expense-reports-dead-letter` | 외부 게시자와 승인 UI 테스트 폼의 경비 이벤트를 받고, push 재시도와 실패 메시지 격리를 처리합니다. 브라우저는 IAP로 UI에 접속하고, UI 서버가 `approval-ui-invoker` 서비스 계정으로 토픽에 게시합니다. |
 | Vertex AI | Gemini | 고액 경비 위험 분석 |
 | Cloud Build / Artifact Registry | 두 서비스의 컨테이너 이미지 | 이미지 빌드·저장·배포 |
 | Cloud Logging / Cloud Monitoring | 구조화 로그, 로그 기반 metric, 알림 정책, 이메일 채널 | 검토 이벤트를 감지해 승인 링크 알림 전송 |
 
 ### DB와 파일 스토리지
 
-앱용 Cloud SQL, Firestore, Filestore, Cloud Storage는 배포하지 않습니다. ADK 세션·이벤트·artifact는 현재 인스턴스 메모리에 있어 재시작이나 교체 후 보존되지 않을 수 있습니다. Dead-letter 토픽은 실패 Pub/Sub 메시지 보관용이며 DB가 아닙니다. Cloud Build 내부 소스 staging은 앱 데이터 저장소가 아닙니다.
+앱용 Cloud SQL, Firestore, Filestore, Cloud Storage는 배포하지 않습니다. ADK 세션·이벤트·artifact는 현재 인스턴스 메모리에 있어 재시작이나 인스턴스 교체 후 보존되지 않으며, 여러 인스턴스 사이에서도 공유되지 않습니다. Pub/Sub 트리거 세션은 ADK Dev UI 기본 사용자 ID인 `user`로 기록해 UI에서 조회할 수 있게 합니다. Dead-letter 토픽은 실패 Pub/Sub 메시지 보관용이며 DB가 아닙니다. Cloud Build 내부 소스 staging은 앱 데이터 저장소가 아닙니다.
 
 ---
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1550" viewBox="0 0 1600 1550" role="img" aria-labelledby="title desc">
 <title id="title">Ambient Expense Agent Google Cloud architecture</title>
-<desc id="desc">상단의 공통 IAP 로그인 아래 좌우로 승인 웹과 Pub/Sub 발행 흐름을 나눠 표시하고, 중앙 백엔드와 하단 AI·관측·배포·저장소로 이어집니다.</desc>
+<desc id="desc">상단의 공통 IAP 로그인 아래 좌우로 승인 웹과 Pub/Sub 발행 흐름을 나눠 표시합니다. 승인 UI 테스트 이벤트도 프런트엔드 서비스 계정을 사용해 Pub/Sub 토픽에 게시하고, push 구독이 중앙 ADK 백엔드로 전달합니다.</desc>
 <defs>
  <marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#5f6368"/></marker>
  <marker id="arrb" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#4285f4"/></marker>
@@ -28,12 +28,13 @@
 <rect x="100" y="690" width="330" height="30" rx="8" class="auth"/><text x="265" y="711" text-anchor="middle" class="small">IAP 서비스 에이전트 → frontend run.invoker</text><path d="M430 705 H690 V502 H710" class="perm"/>
 <!-- right pubsub -->
 <rect x="825" y="345" width="735" height="390" rx="18" class="panel"/><text x="850" y="380" class="section">2B. Pub/Sub 경비 이벤트 흐름 (우측)</text>
-<rect x="875" y="420" width="210" height="82" rx="12" class="human"/><text x="980" y="452" text-anchor="middle" class="bt">경비 이벤트 게시자</text><text x="980" y="478" text-anchor="middle" class="small">외부 시스템 / 승인 UI 테스트</text>
-<rect x="1150" y="420" width="330" height="82" rx="12" class="app"/><text x="1315" y="452" text-anchor="middle" class="bt">Pub/Sub · expense-reports</text><text x="1315" y="478" text-anchor="middle" class="body">토픽</text>
+<rect x="875" y="420" width="210" height="82" rx="12" class="human"/><text x="980" y="452" text-anchor="middle" class="bt">경비 이벤트 게시자</text><text x="980" y="478" text-anchor="middle" class="small">외부 시스템 또는 승인 UI 서버</text>
+<rect x="1150" y="420" width="330" height="82" rx="12" class="app"/><text x="1315" y="452" text-anchor="middle" class="bt">Pub/Sub · expense-reports</text><text x="1315" y="478" text-anchor="middle" class="body">토픽 · UI 테스트 폼도 게시</text>
 <rect x="1150" y="565" width="330" height="75" rx="12" class="app"/><text x="1315" y="596" text-anchor="middle" class="bt">expense-reports-push</text><text x="1315" y="621" text-anchor="middle" class="small">인증된 push 구독</text>
 <rect x="875" y="565" width="210" height="75" rx="12" class="auth"/><text x="980" y="596" text-anchor="middle" class="bt">expense-agent-invoker</text><text x="980" y="621" text-anchor="middle" class="small">OIDC 대상 서비스 계정</text>
 <rect x="1150" y="660" width="330" height="50" rx="10" class="data"/><text x="1315" y="691" text-anchor="middle" class="body">Dead-letter topic · 최대 5회 실패</text>
 <path d="M1085 461 H1142" class="flow"/><path d="M1315 502 V557" class="flow"/><path d="M1150 602 H1093" class="perm"/><path d="M1315 640 V652" class="flow"/>
+<text x="875" y="535" class="label">UI 테스트 경로: IAP → 승인 UI 서버 → Pub/Sub topic (approval-ui-invoker: topic.publisher)</text>
 <!-- convergence into shared backend -->
 <rect x="370" y="790" width="860" height="155" rx="18" class="app"/><text x="800" y="830" text-anchor="middle" class="section">3. 공통 백엔드 · Cloud Run</text><text x="800" y="870" text-anchor="middle" class="bt">ambient-expense-agent</text><text x="800" y="900" text-anchor="middle" class="body">ADK API · Pub/Sub trigger · Dev UI · 워크플로 실행</text>
 <path d="M405 673 V770 H600 V782" class="request"/><text x="420" y="758" class="label">승인 API 및 /adk 프록시</text>
@@ -55,7 +56,7 @@
 <rect x="120" y="1360" width="240" height="80" rx="12" class="app"/><text x="240" y="1393" text-anchor="middle" class="bt">Cloud Build</text><text x="240" y="1418" text-anchor="middle" class="small">이미지 빌드</text>
 <rect x="455" y="1360" width="250" height="80" rx="12" class="app"/><text x="580" y="1393" text-anchor="middle" class="bt">Artifact Registry</text><text x="580" y="1418" text-anchor="middle" class="small">이미지 저장 → Cloud Run</text><path d="M360 1400 H447" class="flow"/>
 <rect x="825" y="1290" width="735" height="220" rx="18" class="panel"/><text x="850" y="1325" class="section">7. 데이터베이스와 파일 스토리지</text>
-<rect x="865" y="1360" width="270" height="80" rx="12" class="data"/><text x="1000" y="1393" text-anchor="middle" class="bt">ADK 세션 · artifact</text><text x="1000" y="1418" text-anchor="middle" class="small">인스턴스 메모리, 비영구</text>
+<rect x="865" y="1360" width="270" height="80" rx="12" class="data"/><text x="1000" y="1393" text-anchor="middle" class="bt">ADK 세션 · artifact</text><text x="1000" y="1418" text-anchor="middle" class="small">user ID · 인스턴스 메모리</text>
 <rect x="1170" y="1360" width="340" height="80" rx="12" class="neutral"/><text x="1340" y="1393" text-anchor="middle" class="bt">앱용 저장소 없음</text><text x="1340" y="1418" text-anchor="middle" class="small">Cloud SQL · Firestore · Filestore · GCS</text>
 <path d="M800 945 V1270 H1000 V1352" class="flow"/><text x="1010" y="1280" class="label">메모리 상태</text>
 <text x="850" y="1470" class="small">Dead-letter는 실패 메시지용입니다. Cloud Build staging은 앱 파일 저장소와 별개입니다.</text>

@@ -74,6 +74,16 @@ resource "google_cloud_run_v2_service_iam_member" "frontend_invoker" {
   member   = "serviceAccount:${google_service_account.frontend_invoker.email}"
 }
 
+# The IAP-protected approval UI publishes test expenses to the same topic
+# used by external expense producers. Pub/Sub then invokes the backend via
+# the authenticated push subscription below.
+resource "google_pubsub_topic_iam_member" "frontend_publisher" {
+  project = var.project_id
+  topic   = google_pubsub_topic.expense_reports.name
+  role    = "roles/pubsub.publisher"
+  member  = "serviceAccount:${google_service_account.frontend_invoker.email}"
+}
+
 # --- IAP access ---
 
 # Grant the notification email access to the frontend via IAP.

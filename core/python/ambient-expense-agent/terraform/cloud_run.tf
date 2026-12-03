@@ -46,6 +46,10 @@ resource "google_cloud_run_v2_service" "backend" {
         name  = "MODEL_NAME"
         value = var.model_name
       }
+      env {
+        name  = "PUBSUB_SESSION_USER_ID"
+        value = "user"
+      }
 
       resources {
         cpu_idle = false
@@ -79,7 +83,7 @@ resource "google_cloud_run_v2_service" "frontend" {
       }
 
       env {
-        name  = "BACKEND_URL"
+        name = "BACKEND_URL"
         # Use Cloud Run's deterministic service URL for service-to-service
         # ID-token audience validation.
         value = "https://${var.backend_service_name}-${data.google_project.project.number}.${var.region}.run.app"
@@ -89,8 +93,16 @@ resource "google_cloud_run_v2_service" "frontend" {
         value = "true"
       }
       env {
+        name  = "PUBSUB_TOPIC"
+        value = google_pubsub_topic.expense_reports.id
+      }
+      env {
         name  = "PUBSUB_SUBSCRIPTION"
         value = google_pubsub_subscription.expense_push.name
+      }
+      env {
+        name  = "PUBSUB_SESSION_USER_ID"
+        value = "user"
       }
       env {
         name  = "APP_NAME"
@@ -99,5 +111,8 @@ resource "google_cloud_run_v2_service" "frontend" {
     }
   }
 
-  depends_on = [google_project_service.apis]
+  depends_on = [
+    google_project_service.apis,
+    google_pubsub_topic_iam_member.frontend_publisher,
+  ]
 }
